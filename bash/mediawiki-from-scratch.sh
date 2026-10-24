@@ -5,7 +5,7 @@
 # This script assumes:
 #    - Docker, WSL/Ubuntu, MariaDB not SQLite, installation location of MediaWiki core is ~/mediawiki, VS Code
 #    - Wiki farm. Will create wiki #1 at /wiki/, /w/, and database my_database. Will create wiki #2 at /secondwiki/, /w2/, and database secondwiki. Wiki farms are useful for testing extensions like CentralAuth, SecurePoll's jump-url feature, etc.
-#    - You should have git and nvm installed. `sudo apt install git`, `curl -o- https://raw.githubusercontent.com/creationix/nvm/v0.33.0/install.sh | bash`, close and reopen bash window, `nvm install 24`
+#    - You should have git and nvm installed. `sudo apt install git`, `curl -o- https://raw.githubusercontent.com/creationix/nvm/v0.33.0/install.sh | bash`, close and reopen bash window, `nvm install 26`
 #    - Your Gerrit SSH key should be saved at ~/.ssh/cloud.key
 
 # TODO: just use advanced patchdemo docker instead of this script? https://gitlab.wikimedia.org/samtar/patchdemo/-/commit/d0fbe70728113c29520fad280bdc5a31ee2221b3
@@ -17,7 +17,7 @@ sshUsername="novemlinguae"
 ubuntuUsername="novemlinguae"
 branch="master" # "master" "REL1_42"
 apacheImage="docker-registry.wikimedia.org/dev/bookworm-apache2:1.0.1" # this must stay in sync with what's in mediawiki/docker-compose.yml -> mediawiki-web -> image. else the wikifarm / second wiki might break.
-nodeVersion="24" # helpful to keep this in sync with Wikimedia CI. https://phabricator.wikimedia.org/T343827
+nodeVersion="26" # helpful to keep this in sync with Wikimedia CI. https://phabricator.wikimedia.org/T343827
 # *************************************************************************
 
 # Workaround for error message "The repository at "/var/www/html/w/skins/Vector" does not have the correct ownership and git refuses to use it:" and "fatal: detected dubious ownership in repository at '/var/www/html/w/skins/Vector'"
