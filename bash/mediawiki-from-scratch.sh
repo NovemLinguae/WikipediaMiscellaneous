@@ -349,6 +349,20 @@ extract( \$wgConfGlobals );
 \$wgGroupPermissions['autoconfirmed']['editsemiprotected'] = true;
 \$wgGroupPermissions['extendedconfirmed']['extendedconfirmed'] = true;
 
+// Use the Docker package Mailpit for email testing
+// docker run -d --rm --name mediawiki-mailpit --network mediawiki_default -p 127.0.0.1:8025:8025 axllent/mailpit
+// docker stop mediawiki-mailpit
+// http://localhost:8025/
+\$wgLanguageCode = 'en';
+\$wgEnableEmail = true;
+\$wgEnableUserEmail = true;
+\$wgPasswordSender = 'wiki@example.test';
+\$wgSMTP = [
+    'host' => 'mediawiki-mailpit',
+    'port' => 1025,
+    'auth' => false,
+];
+
 // ***************** EXTENSIONS & SKINS ********************
 EOL
 
