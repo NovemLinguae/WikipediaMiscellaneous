@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Phabricator - Auto-click "Show Older Changes"
 // @namespace    https://github.com/NovemLinguae/UserScripts
-// @version      1.0
+// @version      1.1
 // @description  On phabricator.wikimedia.org, automatically clicks every "Show Older Changes" link, including ones that appear after loading more.
 // @match        https://phabricator.wikimedia.org/*
 // @grant        none
@@ -11,47 +11,48 @@
 	'use strict';
 
 	const SELECTOR = '.phui-timeline-older-transactions-are-hidden[data-sigil="show-older-block"] a[data-sigil="show-older-link"]';
-	const POLL_MS = 500;
 	const MAX_WAIT_MS = 60000;
+	const attempted = new WeakSet();
 
-	let clicking = false;
+	let pending = null;
+	let timeout = null;
 
 	function clickNext() {
-		const link = document.querySelector( SELECTOR );
-		if ( !link ) {
-			return false;
+		if ( pending && !pending.isConnected ) {
+			clearTimeout( timeout );
+			pending = null;
 		}
-		// Avoid re-clicking the same link while its request is still in flight.
-		if ( link.dataset.autoClicked ) {
-			return true;
-		}
-		link.dataset.autoClicked = '1';
-		link.click();
-		return true;
-	}
-
-	function run() {
-		if ( clicking ) {
+		if ( pending ) {
 			return;
 		}
-		clicking = true;
-		const start = Date.now();
-		const timer = setInterval( () => {
-			// Keep polling until no links remain; loaded content replaces the old block, revealing new links.
-			const found = clickNext();
-			if ( !found || Date.now() - start > MAX_WAIT_MS ) {
-				clearInterval( timer );
-				clicking = false;
+
+		const link = Array.from( document.querySelectorAll( SELECTOR ) )
+			.find( ( candidate ) => !attempted.has( candidate ) );
+		if ( !link ) {
+			return;
+		}
+
+		attempted.add( link );
+		pending = link;
+		timeout = setTimeout( () => {
+			if ( link.isConnected ) {
+				console.error( 'Phabricator: timed out loading older changes; try clicking the link manually.' );
 			}
-		}, POLL_MS );
+			pending = null;
+			clickNext();
+		}, MAX_WAIT_MS );
+		link.click();
 	}
 
-	run();
+	function start() {
+		new MutationObserver( clickNext ).observe( document.body, { childList: true, subtree: true } );
+		clickNext();
+	}
 
-	// Handle content added dynamically after load (e.g. when a new block appears).
-	new MutationObserver( () => {
-		if ( !clicking && document.querySelector( SELECTOR ) ) {
-			run();
-		}
-	} ).observe( document.body, { childList: true, subtree: true } );
+	// Run after the page's load handlers have installed Phabricator's click behavior.
+	if ( document.readyState === 'complete' ) {
+		setTimeout( start, 0 );
+	} else {
+		window.addEventListener( 'load', () => setTimeout( start, 0 ), { once: true } );
+	}
 }());
