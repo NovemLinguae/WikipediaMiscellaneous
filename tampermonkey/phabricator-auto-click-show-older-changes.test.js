@@ -8,20 +8,38 @@ const vm = require( 'node:vm' );
 
 const script = fs.readFileSync( path.join( __dirname, 'phabricator-auto-click-show-older-changes.js' ), 'utf8' );
 
-function setup( readyState = 'loading' ) {
+function setup( readyState = 'loading', hash = '' ) {
 	const timers = new Map();
 	const errors = [];
+	const scrolls = [];
+	const listeners = {};
 	let nextTimer = 0;
 	let load;
 	let mutation;
 	let links = [];
+	class Element {
+		constructor( matches = true ) { this.matches = matches; }
+		closest() { return this.matches ? this : null; }
+	}
 	const context = {
 		document: {
 			readyState,
 			body: {},
+			addEventListener: ( event, callback ) => { listeners[ event ] = callback; },
 			querySelectorAll: () => links.filter( ( link ) => link.isConnected )
 		},
-		window: { addEventListener: ( event, callback ) => { load = callback; } },
+		window: {
+			location: { hash },
+			scrollTo: ( options ) => scrolls.push( options ),
+			addEventListener: ( event, callback ) => {
+				if ( event === 'load' ) {
+					load = callback;
+				} else {
+					listeners[ event ] = callback;
+				}
+			}
+		},
+		Element,
 		MutationObserver: class {
 			constructor( callback ) { mutation = callback; }
 			observe() {}
@@ -37,8 +55,12 @@ function setup( readyState = 'loading' ) {
 	vm.runInNewContext( script, context );
 	return {
 		errors,
+		scrolls,
+		window: context.window,
 		setLinks: ( value ) => { links = value; },
 		load: () => load(),
+		domContentLoaded: () => listeners.DOMContentLoaded(),
+		click: ( matches = true ) => listeners.click( { target: new Element( matches ) } ),
 		mutate: () => mutation(),
 		runTimer: ( delay ) => {
 			const timer = Array.from( timers ).find( ( [ , item ] ) => item.delay === delay );
@@ -94,4 +116,51 @@ test( 'reports a stalled load without repeatedly clicking the same link', () => 
 	page.mutate();
 	assert.equal( link.clicks, 1 );
 	assert.match( page.errors[ 0 ], /timed out/ );
+} );
+
+test( 'scrolls on DOM readiness, clicks, and completed older-change loads', () => {
+	const page = setup();
+	const first = makeLink();
+	page.setLinks( [ first ] );
+	assert.equal( page.scrolls.length, 0 );
+	page.domContentLoaded();
+	assert.equal( page.scrolls.length, 1 );
+	page.load();
+	page.runTimer( 0 );
+	page.click();
+	page.runTimer( 0 );
+	assert.equal( page.scrolls.length, 2 );
+	first.isConnected = false;
+	page.setLinks( [] );
+	page.mutate();
+	assert.equal( page.scrolls.length, 3 );
+	assert.equal( page.scrolls[ 2 ].top, 0 );
+	page.click( false );
+	assert.equal( page.scrolls.length, 3 );
+} );
+
+test( "doesn't scroll when the URL ends in a comment number (let Phab jump to that comment as normal)", () => {
+	const page = setup( 'complete', '#7124602' );
+	const link = makeLink();
+	page.setLinks( [ link ] );
+	page.runTimer( 0 );
+	page.click();
+	page.runTimer( 0 );
+	link.isConnected = false;
+	page.setLinks( [] );
+	page.mutate();
+	assert.equal( page.scrolls.length, 0 );
+
+	page.window.location.hash = '';
+	page.click();
+	page.runTimer( 0 );
+	assert.equal( page.scrolls.length, 1 );
+	page.window.location.hash = '#123';
+	page.click();
+	page.runTimer( 0 );
+	assert.equal( page.scrolls.length, 1 );
+	page.window.location.hash = '#reply';
+	page.click();
+	page.runTimer( 0 );
+	assert.equal( page.scrolls.length, 2 );
 } );
