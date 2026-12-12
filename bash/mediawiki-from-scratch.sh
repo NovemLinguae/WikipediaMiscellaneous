@@ -20,10 +20,6 @@ apacheImage="docker-registry.wikimedia.org/dev/bookworm-apache2:1.0.1" # this mu
 nodeVersion="26" # helpful to keep this in sync with Wikimedia CI. https://phabricator.wikimedia.org/T343827
 # *************************************************************************
 
-# Workaround for error message "The repository at "/var/www/html/w/skins/Vector" does not have the correct ownership and git refuses to use it:" and "fatal: detected dubious ownership in repository at '/var/www/html/w/skins/Vector'"
-# Commenting this out because I'm still getting the yellow warning messages anyway. And even though it says "fatal error", it doesn't appear to be fatal.
-# git config --global --add safe.directory '*'
-
 # docker: make sure docker engine is running
 dockerStatus=$(docker --help)
 if [[ $dockerStatus =~ "could not be found" ]]; then
@@ -90,6 +86,11 @@ services:
   mediawiki:
     # On Linux, these lines ensure file ownership is set to your host user/group
     user: "\${MW_DOCKER_UID}:\${MW_DOCKER_GID}"
+    # Tell git inside the container to trust all repos. Without this, composer prints a yellow warning "The repository at "/var/www/html/w/skins/Vector" does not have the correct ownership and git refuses to use it", because the files are owned by a different user than the one in the container. Running git config on the host doesn't help, since the container has its own git config.
+    environment:
+      - GIT_CONFIG_COUNT=1
+      - GIT_CONFIG_KEY_0=safe.directory
+      - "GIT_CONFIG_VALUE_0=*"
     # On Linux, these lines ensure file ownership is set to your host user/group
     volumes:
       - ./:/var/www/html/w2:cached
@@ -413,9 +414,6 @@ chmod 0777 ~/mediawiki/cache
 
 # install extensions
 for extensionName in "${extensions[@]}"; do
-  # get rid of "the repository does not have correct ownership" yellow warning in CLI when using git commands
-  git config --global --add safe.directory "/var/www/html/w/extensions/$extensionName"
-
   cd ~/mediawiki/extensions || exit
   git clone -b $branch "ssh://$sshUsername@gerrit.wikimedia.org:29418/mediawiki/extensions/$extensionName"
   docker compose exec mediawiki composer update --working-dir "extensions/$extensionName"
@@ -459,9 +457,6 @@ done
 
 # install skins
 for skinName in "${skins[@]}"; do
-  # get rid of "the repository does not have correct ownership" yellow warning in CLI when using git commands
-  git config --global --add safe.directory "/var/www/html/w/skins/$skinName"
-
   cd ~/mediawiki/skins || exit
   git clone -b $branch "ssh://$sshUsername@gerrit.wikimedia.org:29418/mediawiki/skins/$skinName"
   docker compose exec mediawiki composer update --working-dir "skins/$skinName"
