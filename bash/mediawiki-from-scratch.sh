@@ -27,6 +27,11 @@ if [[ $dockerStatus =~ "could not be found" ]]; then
   exit 1
 fi
 
+# WSL: turn off Ubuntu's clock sync. WSL already syncs its clock with Windows, and having both on can make them fight, causing clock jumps and repeated errors. This persists, so it only really matters after a fresh Ubuntu install. Fixes "Notice: Clock was set back; sequence number incremented. in /var/www/html/w/includes/libs/UUID/GlobalIdGenerator.php on line 516"
+if grep -qi microsoft /proc/version; then
+  sudo systemctl disable --now systemd-timesyncd
+fi
+
 # set node version
 export NVM_DIR=$HOME/.nvm;
 source "$NVM_DIR/nvm.sh";
